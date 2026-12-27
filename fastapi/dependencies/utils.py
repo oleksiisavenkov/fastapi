@@ -561,7 +561,9 @@ def analyze_param(
             "Cannot specify FastAPI annotations in `Annotated` and default value"
             f" together for {param_name!r}"
         )
-        field_info = value
+        # Copy `field_info` because we mutate it below, and the same object can be
+        # the default value of several parameters.
+        field_info = copy(value)
         if isinstance(field_info, FieldInfo):
             field_info.annotation = type_annotation
 
