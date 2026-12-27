@@ -1179,8 +1179,11 @@ def _populate_api_route_state(
     route.is_sse_stream = is_generator and lenient_issubclass(
         response_class, EventSourceResponse
     )
-    route.is_json_stream = is_generator and isinstance(
-        response_class, DefaultPlaceholder
+    # A JSON response class can't render a generator, for example when it comes from
+    # default_response_class, so stream JSONL as with the default JSONResponse.
+    route.is_json_stream = is_generator and (
+        isinstance(response_class, DefaultPlaceholder)
+        or lenient_issubclass(response_class, JSONResponse)
     )
     if isinstance(response_model, DefaultPlaceholder):
         return_annotation = get_typed_return_annotation(endpoint)
@@ -1190,13 +1193,13 @@ def _populate_api_route_state(
             stream_item = get_stream_item_type(return_annotation)
             if stream_item is not None and is_generator:
                 # Extract item type for JSONL or SSE streaming for
-                # generator endpoints when response_class is
-                # DefaultPlaceholder (JSONL) or EventSourceResponse (SSE).
+                # generator endpoints when response_class is DefaultPlaceholder
+                # or a JSONResponse (JSONL), or EventSourceResponse (SSE).
                 # ServerSentEvent is excluded: it's a transport
                 # wrapper, not a data model, so it shouldn't feed
                 # into validation or OpenAPI schema generation.
                 if (
-                    isinstance(response_class, DefaultPlaceholder)
+                    route.is_json_stream
                     or lenient_issubclass(response_class, EventSourceResponse)
                 ) and not lenient_issubclass(stream_item, ServerSentEvent):
                     route.stream_item_type = stream_item
